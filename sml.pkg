@@ -1,0 +1,6 @@
+package github.com/sjqtentacles/sml-vdom
+
+require {
+  github.com/sjqtentacles/sml-buffer
+  github.com/sjqtentacles/sml-html
+}

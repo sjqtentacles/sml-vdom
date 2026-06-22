@@ -1,0 +1,9 @@
+(* sml-vdom: public library basis. Vendors sml-html (which vendors sml-buffer);
+ * each underlying source is loaded exactly once. *)
+
+$(SML_LIB)/basis/basis.mlb
+
+../lib/github.com/sjqtentacles/sml-html/sources.mlb
+
+vdom.sig
+vdom.sml

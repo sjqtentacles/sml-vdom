@@ -1,0 +1,11 @@
+sml-vdom demo - diff/patch a todo list
+
+before: <ul class="todo"><li class="done">Write sml-css</li><li>Write sml-vdom</li></ul>
+after:  <ul class="todo"><li class="done">Ship sml-css</li><li class="done">Write sml-vdom</li><li>Write sml-tea</li></ul>
+
+patches (3):
+  UpdateText [0,0] "Ship sml-css"
+  SetAttr [1] class="done"
+  InsertChild [] @2 <li>Write sml-tea</li>
+
+apply v1 patches = v2 : true
