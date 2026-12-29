@@ -18,9 +18,11 @@
    `[]`; the i-th child of the root is `[i]`; child j of that is `[i, j]`.
 
    Scope (v1, as planned): index-path diffing - NO keyed-list reconciliation.
-   Diff/apply assume STABLE attribute ordering: surviving attributes keep their
-   relative order and new attributes are appended, which is what a stable `view`
-   function naturally produces. *)
+   Attributes are an ordered list. A stable `view` function keeps surviving
+   attributes in order and appends new ones, which gives minimal attribute
+   patches. After any other reordering the attributes from the first difference
+   on are removed and set again, and an element that repeats an attribute name
+   may be replaced whole; the round-trip law holds in every case. *)
 
 signature VDOM =
 sig

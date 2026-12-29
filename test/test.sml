@@ -109,8 +109,38 @@ struct
                     [el "h2" [] [text "Title!"],
                      el "ul" [] [el "li" [] [text "one"], el "li" [] [text "two"]]])
 
+      (* ---- attribute order and repeated names ---- *)
+      val () = section "attribute order"
+      fun p attrs = el "p" attrs [text "x"]
+      val () = checkDiff "new attribute placed first"
+                 ("[RemoveAttr([],id); SetAttr([],class=on); SetAttr([],id=x)]",
+                  p [("id", "x")], p [("class", "on"), ("id", "x")])
+      val () = checkDiff "reorder keeps the common prefix"
+                 ("[RemoveAttr([],b); RemoveAttr([],c); SetAttr([],c=3); SetAttr([],b=2)]",
+                  p [("a", "1"), ("b", "2"), ("c", "3")],
+                  p [("a", "1"), ("c", "3"), ("b", "2")])
+      val () = checkDiff "repeated name -> Replace"
+                 ("[Replace([],<p class=\"a\" class=\"b\">x</p>)]",
+                  p [("class", "a")], p [("class", "a"), ("class", "b")])
+      val () = checkDiff "unchanged repeated name -> []"
+                 ("[]", p [("k", "1"), ("k", "2")], p [("k", "1"), ("k", "2")])
+      (* every pair of attribute lists up to length 3 over two names and values *)
+      val atoms = [("a", "1"), ("a", "2"), ("b", "1"), ("b", "2")]
+      fun extend ls = List.concat (List.map (fn l => List.map (fn a => a :: l) atoms) ls)
+      val one = extend [[]] val two = extend one
+      val lists = [] :: one @ two @ extend two
+      val () = check "round trip for all small attribute lists"
+                 (List.all (fn a => List.all (fn b =>
+                     apply (p a) (diff (p a) (p b)) = p b) lists) lists)
+
       (* ---- apply guards ---- *)
       val () = section "apply guards"
+      fun updateText node =
+        render (apply node [UpdateText ([], "new")]) handle Vdom _ => "Vdom"
+      val () = checkString "UpdateText on Text" ("new", updateText (text "old"))
+      val () = checkString "UpdateText on Element raises"
+                 ("Vdom", updateText (el "div" [] [el "p" [] []]))
+      val () = checkString "UpdateText on Raw raises" ("Vdom", updateText (raw "<b>"))
       val () = checkRaises "SetAttr on Text raises"
                  (fn () => apply (text "x") [SetAttr ([], ("k", "v"))])
       val () = checkRaises "RemoveChild out of range raises"

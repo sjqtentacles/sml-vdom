@@ -58,9 +58,11 @@ i-th child is `[i]`, and child `j` of that is `[i, j]`. `SetAttr`/`RemoveAttr`/
 - **Pre-order patches.** A node's own attribute patches come first, then its
   children left-to-right — a single, documented order, identical on both
   compilers.
-- **Stable ordering assumption.** Diff/apply assume surviving attributes keep
-  their relative order and additions are appended (what a stable `view` function
-  naturally produces); under that assumption the round-trip law holds exactly.
+- **Attribute order.** Attributes are an ordered list. A stable `view` function
+  keeps surviving attributes in order and appends new ones, which gives minimal
+  attribute patches. After any other reordering the attributes from the first
+  difference on are removed and set again, and an element that repeats an
+  attribute name may be replaced whole; the round-trip law holds in every case.
 - **v1 scope (as planned).** Index-path diffing — no keyed-list reconciliation.
   A middle insert may produce a correct-but-non-minimal patch list; the
   round-trip law still holds.
@@ -134,14 +136,14 @@ examples/
   demo.sml       diff a todo list -> assets/patch.txt
 test/
   harness.sml    shared assertion harness
-  test.sml       diff vectors + round-trip battery (24 checks)
+  test.sml       diff vectors + round-trip battery (32 checks)
   entry.sml / main.sml
 tools/polybuild  Poly/ML build wrapper
 ```
 
 ## Tests
 
-24 deterministic checks: the diff vectors (identical trees, text change, attr
+32 deterministic checks: the diff vectors (identical trees, text change, attr
 add/remove/change, child append/remove, tag change, text↔element replace, nested
 pre-order paths) and the round-trip law `apply old (diff old new) = new` across a
 battery (including middle inserts, attribute churn, and a deep restructure), plus
