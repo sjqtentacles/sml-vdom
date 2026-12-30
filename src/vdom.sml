@@ -6,7 +6,8 @@
    The two are kept mutually consistent so the round-trip law holds by
    construction:
      - matching tags  -> attribute patches then recursive child patches;
-     - differing tags / node kinds -> a single `Replace`;
+     - differing tags / node kinds, or an attribute list that attribute
+       patches cannot express (a repeated name) -> a single `Replace`;
      - extra old children -> `RemoveChild` from the END inward (descending
        index), so earlier indices stay valid as patches are applied;
      - extra new children -> `InsertChild` at ascending indices (append order). *)
@@ -33,7 +34,24 @@ struct
     | lookupAttr (k, (k2, v2) :: rest) =
         if k = k2 then SOME v2 else lookupAttr (k, rest)
 
+  fun setAttrList ([], k, v) = [(k, v)]
+    | setAttrList ((k2, v2) :: rest, k, v) =
+        if k = k2 then (k, v) :: rest else (k2, v2) :: setAttrList (rest, k, v)
+
+  fun removeAttrList (lst, k) = List.filter (fn (k2, _) => k2 <> k) lst
+
+  (* what `apply` makes of an attribute list, given attribute patches *)
+  fun applyAttrs (attrs, patches) =
+    List.foldl
+      (fn (SetAttr (_, (k, v)), acc) => setAttrList (acc, k, v)
+        | (RemoveAttr (_, k), acc) => removeAttrList (acc, k)
+        | (_, acc) => acc)
+      attrs patches
+
   (* ---- diff ---- *)
+
+  (* The patches turning the attribute list oldA into newA, or NONE when
+     SetAttr/RemoveAttr cannot express newA (a repeated name). *)
   fun diffAttrs (path, oldA, newA) =
     let
       val sets =
@@ -50,7 +68,22 @@ struct
                   SOME _ => NONE
                 | NONE => SOME (RemoveAttr (path, k)))
           oldA
-    in sets @ removes end
+      val minimal = sets @ removes
+      (* SetAttr can only append, so a new order needs the attributes from the
+         first difference on to be dropped and set again. *)
+      fun rebuild (a :: old', b :: new') =
+            if a = b then rebuild (old', new') else retail (a :: old', b :: new')
+        | rebuild rest = retail rest
+      and retail (old', new') =
+            List.map (fn (k, _) => RemoveAttr (path, k)) old'
+            @ List.map (fn kv => SetAttr (path, kv)) new'
+      fun works patches = applyAttrs (oldA, patches) = newA
+    in
+      if works minimal then SOME minimal
+      else
+        let val patches = rebuild (oldA, newA)
+        in if works patches then SOME patches else NONE end
+    end
 
   fun diffNode (path, old, new) =
     case (old, new) of
@@ -60,8 +93,11 @@ struct
           if a = b then [] else [Replace (path, new)]
       | (Element e1, Element e2) =>
           if #tag e1 <> #tag e2 then [Replace (path, new)]
-          else diffAttrs (path, #attrs e1, #attrs e2)
-               @ diffChildren (path, #children e1, #children e2)
+          else
+            (case diffAttrs (path, #attrs e1, #attrs e2) of
+                 SOME patches =>
+                   patches @ diffChildren (path, #children e1, #children e2)
+               | NONE => [Replace (path, new)])
       | _ => [Replace (path, new)]
 
   and diffChildren (path, oldC, newC) =
@@ -87,12 +123,6 @@ struct
   fun diff old new = diffNode ([], old, new)
 
   (* ---- apply ---- *)
-  fun setAttrList ([], k, v) = [(k, v)]
-    | setAttrList ((k2, v2) :: rest, k, v) =
-        if k = k2 then (k, v) :: rest else (k2, v2) :: setAttrList (rest, k, v)
-
-  fun removeAttrList (lst, k) = List.filter (fn (k2, _) => k2 <> k) lst
-
   fun insertAt (lst, i, x) =
     if i < 0 orelse i > List.length lst then raise Vdom "InsertChild index out of range"
     else List.take (lst, i) @ (x :: List.drop (lst, i))
@@ -117,7 +147,9 @@ struct
   fun applyPatch (root, patch) =
     case patch of
         Replace (p, n) => atPath (root, p, fn _ => n)
-      | UpdateText (p, s) => atPath (root, p, fn _ => Text s)
+      | UpdateText (p, s) =>
+          atPath (root, p, fn Text _ => Text s
+                            | _ => raise Vdom "UpdateText on a non-text node")
       | SetAttr (p, (k, v)) =>
           atPath (root, p, fn node =>
             asElement "SetAttr" node (fn e =>
